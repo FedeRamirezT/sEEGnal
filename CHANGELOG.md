@@ -7,16 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-11-27
+
 ### Added
 
-- Added initial ANT Neuro EEProbe CNT input support using MNE and antio,
-  including RIFF/RF64 structural checks, lazy manifest validation, auxiliary
-  channel typing, native annotations, and BrainVision/BIDS conversion.
-- Added ANT reader/validation tests and an opt-in local recording round-trip
-  test (`SEEGNAL_ANT_TEST_FILE`).
-- Added SEG timing validation and preservation of segment boundaries and
-  acquisition timing for ANT Neuro CNT recordings. Same-stem TRG files are
-  ignored. Impedance-value export is not yet supported.
+- Added ANT Neuro EEProbe CNT input support using MNE and antio, including
+  RIFF/RF64 structural checks, lazy manifest validation, auxiliary channel
+  typing, native annotations, and BrainVision/BIDS conversion.
+- Added validation of same-stem SEG files and preservation of segment
+  boundaries and acquisition timing in the BIDS sidecar. Same-stem TRG files
+  are ignored. Impedance-value export is not yet supported.
 
 ## [4.1.0] - 2026-11-04
 
@@ -413,7 +413,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the first runnable release of the sEEGnal preprocessing pipeline.
 - Added package-building, validation, and demo infrastructure.
 
-[Unreleased]: https://github.com/FedeRamirezT/sEEGnal/compare/v4.1.0...HEAD
+[Unreleased]: https://github.com/FedeRamirezT/sEEGnal/compare/v4.1.1...HEAD
+[4.1.1]: https://github.com/FedeRamirezT/sEEGnal/compare/v4.1.0...v4.1.1
 [4.1.0]: https://github.com/FedeRamirezT/sEEGnal/tree/v4.1.0
 [4.0.3]: https://github.com/FedeRamirezT/sEEGnal/tree/v4.0.3
 [4.0.2]: https://github.com/FedeRamirezT/sEEGnal/tree/v4.0.2

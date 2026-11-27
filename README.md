@@ -58,8 +58,9 @@ stored as:
 
 - BrainVision files (`.vhdr` with the associated `.vmrk` and `.eeg` files).
 - Neuroelectrics NEDF 1.3 and 1.4 files (`.nedf`).
-- ANT Neuro EEProbe CNT (`.cnt`, RIFF/RF64), with an optional same-stem
-  `.evt` sidecar. Neuroscan CNT is not supported. See the
+- ANT Neuro EEProbe CNT (`.cnt`, RIFF/RF64), with optional same-stem `.evt`
+  and `.seg` sidecars. Same-stem `.trg` files are ignored; Neuroscan CNT is
+  not supported. See the
   [ANT input limitations](quickstart/README.md#ant-neuro-cnt-behavior).
 
 sEEGnal can process recordings with events and use event information from BIDS
@@ -81,7 +82,7 @@ Using an isolated virtual environment is recommended.
 This is the shortest installation method and requires Git:
 
 ```console
-python -m pip install "sEEGnal @ git+https://github.com/FedeRamirezT/sEEGnal.git@v4.1.0"
+python -m pip install "sEEGnal @ git+https://github.com/FedeRamirezT/sEEGnal.git@v4.1.1"
 ```
 
 ### Clone and install locally
@@ -92,7 +93,7 @@ source code:
 ```console
 git clone https://github.com/FedeRamirezT/sEEGnal.git
 cd sEEGnal
-git checkout v4.1.0
+git checkout v4.1.1
 python -m pip install .
 ```
 
