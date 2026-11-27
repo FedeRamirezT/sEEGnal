@@ -131,11 +131,7 @@ The accepted source formats are:
 - Neuroelectrics NEDF 1.3 or 1.4 `.nedf`. NEDF is a single-file input and has
   no BrainVision-style companion files.
 - ANT Neuro EEProbe `.cnt` (RIFF/RF64), optionally accompanied by same-stem
-<<<<<<< HEAD
   `.evt` and `.seg` files. `.trg` is ignored. This does not include Neuroscan CNT.
-=======
-  `.evt`, `.seg` and `.trg` files. This does not include Neuroscan CNT.
->>>>>>> features/io-import-ANT-CNT
 
 Then add one row per recording to `<data_root>/recordings.tsv`:
 
@@ -185,7 +181,6 @@ recording_b.vhdr	subject01	session01	rest	01
 ### ANT Neuro CNT behavior
 
 List only the `.cnt` in `recordings.tsv`. The CNT extension is case-insensitive;
-<<<<<<< HEAD
 the optional EVT must have exactly the same stem and the lowercase `.evt`
 extension for portable discovery by antio. Keep the auxiliary beside the CNT.
 The reader accepts uncompressed, unencrypted EVT version 104 and validates SEG
@@ -193,18 +188,6 @@ timing against CNT metadata. SEG boundaries become zero-duration
 `BAD_ACQ_SKIP` annotations, and segment acquisition timing is written into the
 BIDS JSON sidecar. Same-stem `.trg` files are ignored; other EVT variants are
 rejected pending validation.
-=======
-Optional `.evt`, `.seg` and `.trg` files must have exactly the same stem and
-lowercase suffix for portable discovery. Keep each auxiliary beside the CNT.
-EVT support is limited to uncompressed, unencrypted version 104. SEG timing is
-validated against CNT metadata; segment boundaries are represented by
-zero-duration `BAD_ACQ_SKIP` annotations and acquisition timing is written to
-the BIDS JSON sidecar. TRG is read as an ASCII event list: its sampling interval
-must match the CNT, and event codes are preserved as annotation descriptions.
-When EVT and TRG are both present, EVT takes precedence if it contains events;
-TRG is used as a fallback when EVT is empty. The event lists are not merged.
-`.rej` files are not inputs.
->>>>>>> features/io-import-ANT-CNT
 
 Validation checks the RIFF/RF64 container and nested chunk bounds without reading
 the compressed signal, then opens it with `mne.io.read_raw_ant(preload=False)`.
