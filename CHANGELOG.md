@@ -13,8 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   including RIFF/RF64 structural checks, lazy manifest validation, auxiliary
   channel typing, native annotations, and BrainVision/BIDS conversion.
 - Added ANT reader/validation tests and an opt-in local recording round-trip
-  test (`SEEGNAL_ANT_TEST_FILE`). Impedance-value export and SEG/TRG inputs
-  remain outside this initial implementation.
+  test (`SEEGNAL_ANT_TEST_FILE`).
+- Added SEG timing validation and preservation of segment boundaries and
+  acquisition timing for ANT Neuro CNT recordings. Same-stem TRG files are
+  ignored. Impedance-value export is not yet supported.
 
 ## [4.1.0] - 2026-11-04
 

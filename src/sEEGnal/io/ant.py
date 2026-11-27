@@ -2,6 +2,7 @@
 
 import math
 from pathlib import Path
+import re
 import struct
 
 import mne
@@ -11,6 +12,7 @@ def _check_container(path):
     """Check RIFF/RF64 chunk bounds without reading compressed signal data."""
 
     with path.open('rb') as stream:
+        headers = {}
         size = path.stat().st_size
         magic = stream.read(4)
         if magic not in (b'RIFF', b'RF64'):
@@ -45,11 +47,16 @@ def _check_container(path):
                     found.add(kind)
                 else:
                     found.add(label)
+                    if depth == 0 and label in (b'eeph', b'info'):
+                        if count > 1024 * 1024:
+                            raise ValueError('CNT metadata chunk is too large')
+                        headers[label] = stream.read(count).decode('latin-1')
                 stream.seek(padded_stop)
             return found
 
         if not {b'eeph', b'raw3'} <= walk(size):
             raise ValueError('CNT is missing eeph or raw3 chunks')
+        return headers
 
 
 def _check_companions(path):
@@ -59,8 +66,15 @@ def _check_companions(path):
         if companion.stem.casefold() != path.stem.casefold():
             continue
         suffix = companion.suffix.casefold()
-        if suffix in ('.seg', '.trg'):
-            raise ValueError(f'{companion.name}: SEG/TRG companions are not yet supported')
+        # TRG belongs to the older EEP workflow and is intentionally ignored.
+        if suffix == '.trg':
+            continue
+        if suffix == '.seg':
+            if companion.name != path.with_suffix('.seg').name:
+                raise ValueError('SEG companion must have the exact CNT stem and lowercase .seg suffix')
+            if not companion.is_file() or companion.resolve().parent != path.resolve().parent:
+                raise ValueError('SEG companion must be a file inside the CNT directory')
+            continue
         if suffix != '.evt':
             continue
         if companion.name != path.with_suffix('.evt').name:
@@ -90,13 +104,95 @@ def _check_companions(path):
                 raise ValueError('truncated EVT event entries')
 
 
+def _read_segments(path, headers):
+    """Validate SEG against CNT metadata and describe stored sample segments.
+
+    SEG lists N-1 later segments. Their sample counts are listed explicitly;
+    the first segment contains the remaining samples declared in the CNT.
+    Timestamps are Excel days plus fractional seconds.
+    """
+    seg = path.with_suffix('.seg')
+    if not seg.exists():
+        return None
+    if seg.stat().st_size > 1024 * 1024:
+        raise ValueError('SEG exceeds the 1 MiB validation limit')
+    try:
+        lines = seg.read_text(encoding='ascii').splitlines()
+    except UnicodeDecodeError as error:
+        raise ValueError('SEG must be an ASCII text file') from error
+    if not lines or re.fullmatch(r'NumberSegments=\s*[1-9][0-9]*\s*', lines[0]) is None:
+        raise ValueError('invalid SEG NumberSegments header')
+    count = int(lines[0].split('=')[1])
+    if len(lines) != count:
+        raise ValueError('SEG must contain exactly NumberSegments - 1 rows')
+
+    def field(chunk, name):
+        match = re.search(r'\[' + name + r'\]\s*([^\[\r\n]+)', headers.get(chunk, ''))
+        if match is None:
+            raise ValueError(f'CNT is missing {name} required by SEG')
+        return match[1].strip()
+
+    def timestamp(day, fraction):
+        try:
+            day, fraction = float(day), float(fraction)
+        except ValueError as error:
+            raise ValueError('invalid SEG/CNT timestamp') from error
+        if not (math.isfinite(day) and 27538 <= day <= 2958464
+                and math.isfinite(fraction) and 0 <= fraction < 1):
+            raise ValueError('invalid SEG/CNT timestamp')
+        return day * 86400 - 2209161600 + fraction
+
+    try:
+        total = int(field(b'eeph', 'Samples'))
+        sfreq = float(field(b'eeph', 'Sampling Rate'))
+    except ValueError as error:
+        raise ValueError('invalid CNT sample count or rate for SEG') from error
+    if total <= 0 or not math.isfinite(sfreq) or sfreq <= 0:
+        raise ValueError('invalid CNT sample count or rate for SEG')
+    start = timestamp(field(b'info', 'StartDate'), field(b'info', 'StartFraction'))
+    starts, counts = [start], []
+    for line in lines[1:]:
+        values = line.split()
+        if len(values) != 3 or re.fullmatch(r'[1-9][0-9]*', values[2]) is None:
+            raise ValueError('SEG rows need date, fraction and positive integer sample count')
+        starts.append(timestamp(values[0], values[1]))
+        counts.append(int(values[2]))
+    counts.insert(0, total - sum(counts))
+    if counts[0] <= 0:
+        raise ValueError('SEG sample counts leave no samples for the first segment')
+
+    segments, offset = [], 0
+    for index, (current, length) in enumerate(zip(starts, counts)):
+        gap = 0 if index == 0 else current - starts[index - 1] - counts[index - 1] / sfreq
+        if index and (current <= starts[index - 1] or gap < -1 / sfreq):
+            raise ValueError('SEG timestamps overlap or are not increasing')
+        segments.append({
+            'start_sample': offset,
+            'sample_count': length,
+            'onset': offset / sfreq,
+            'duration': length / sfreq,
+            'acquisition_onset': current - start,
+            'gap_before': max(0.0, gap),
+        })
+        offset += length
+    return {
+        'SamplingFrequency': sfreq,
+        'TimeUnits': 's',
+        'SampleIndexBase': 0,
+        'TimeReference': 'CNT acquisition start',
+        'Storage': 'Concatenated segments; pauses contain no stored samples',
+        'Segments': segments,
+    }
+
+
 def read_raw_ant(source_filepath, preload=True):
     """Read ANT CNT signal and native annotations, with auxiliary channel types.
 
     Parameters
     ----------
     source_filepath : str | pathlib.Path
-        ANT RIFF/RF64 CNT file. A same-stem lowercase ``.evt`` is optional.
+        ANT RIFF/RF64 CNT file. Same-stem lowercase ``.evt`` and ``.seg``
+        companions are optional. Same-stem ``.trg`` files are ignored.
     preload : bool
         Whether to load the signal into memory.
 
@@ -106,12 +202,14 @@ def read_raw_ant(source_filepath, preload=True):
         Calibrated signal in volts. EOG names, CLAV and EMG names follow the
         existing sEEGnal channel conventions; BIP channels remain miscellaneous.
         Native annotation descriptions and durations are retained. Impedance
-        values and segmented recordings are not supported by this initial adapter.
+        values are not yet exported. SEG boundaries become zero-duration
+        BAD_ACQ_SKIP annotations; acquisition timing is kept in source metadata.
     """
 
     path = Path(source_filepath)
-    _check_container(path)
+    headers = _check_container(path)
     _check_companions(path)
+    segments = _read_segments(path, headers)
     raw = mne.io.read_raw_ant(path, eog=r'.*EOG.*', preload=False)
     try:
         sfreq = raw.info['sfreq']
@@ -120,6 +218,19 @@ def read_raw_ant(source_filepath, preload=True):
             or not math.isfinite(sfreq) or sfreq <= 0
         ):
             raise ValueError('CNT must contain channels and samples at a positive sampling rate')
+        if segments is not None:
+            rows = segments['Segments']
+            if (sum(row['sample_count'] for row in rows) != raw.n_times
+                    or segments['SamplingFrequency'] != sfreq):
+                raise ValueError('SEG/CNT metadata disagree with the ANT reader')
+            raw._seegnal_source_bids_metadata = {
+                'Manufacturer': 'ANT Neuro',
+                'ANTNeuroSegments': segments,
+            }
+            # The ANT backend already maps EVT times onto stored samples using
+            # SEG. Mark boundaries without shifting events or padding the data.
+            for row in rows[1:]:
+                raw.annotations.append(row['onset'], 0, 'BAD_ACQ_SKIP')
         # Unknown units must not silently pass through MNE without conversion.
         units = raw._raw_extras[0]['orig_ch_units']
         if any(unit.lower() not in ('uv', 'µv') for unit in units):
@@ -133,7 +244,9 @@ def read_raw_ant(source_filepath, preload=True):
         if channel_types:
             raw.set_channel_types(channel_types)
         # Prevent the BrainVision output format from misidentifying the device.
-        raw._seegnal_source_bids_metadata = {'Manufacturer': 'ANT Neuro'}
+        raw._seegnal_source_bids_metadata = getattr(
+            raw, '_seegnal_source_bids_metadata', {'Manufacturer': 'ANT Neuro'}
+        )
         if preload:
             raw.load_data()
         return raw

@@ -65,15 +65,13 @@ class TestAntInput(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'beyond'):
             ant._check_container(self.path)
 
-    def test_companion_rejections_precede_native_reader(self):
-        for suffix, contents in (('.seg', b''), ('.trg', b''), ('.evt', b'bad')):
-            companion = self.path.with_suffix(suffix)
-            companion.write_bytes(contents)
-            with patch('sEEGnal.io.ant.mne.io.read_raw_ant') as reader:
-                with self.assertRaises(ValueError):
-                    ant.read_raw_ant(self.path)
-                reader.assert_not_called()
-            companion.unlink()
+    def test_invalid_evt_rejected_before_native_reader(self):
+        evt = self.path.with_suffix('.evt')
+        evt.write_bytes(b'bad')
+        with patch('sEEGnal.io.ant.mne.io.read_raw_ant') as reader:
+            with self.assertRaises(ValueError):
+                ant.read_raw_ant(self.path)
+            reader.assert_not_called()
 
     def test_uppercase_dispatch_types_and_annotations(self):
         raw = mock_raw()

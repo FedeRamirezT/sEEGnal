@@ -130,8 +130,8 @@ The accepted source formats are:
   `sourcedata`.
 - Neuroelectrics NEDF 1.3 or 1.4 `.nedf`. NEDF is a single-file input and has
   no BrainVision-style companion files.
-- ANT Neuro EEProbe `.cnt` (RIFF/RF64), optionally accompanied by a same-stem
-  `.evt`. This does not include Neuroscan CNT.
+- ANT Neuro EEProbe `.cnt` (RIFF/RF64), optionally accompanied by same-stem
+  `.evt` and `.seg` files. `.trg` is ignored. This does not include Neuroscan CNT.
 
 Then add one row per recording to `<data_root>/recordings.tsv`:
 
@@ -183,8 +183,11 @@ recording_b.vhdr	subject01	session01	rest	01
 List only the `.cnt` in `recordings.tsv`. The CNT extension is case-insensitive;
 the optional EVT must have exactly the same stem and the lowercase `.evt`
 extension for portable discovery by antio. Keep the auxiliary beside the CNT.
-The first implementation accepts uncompressed, unencrypted EVT version 104.
-Same-stem SEG/TRG files and other EVT variants are rejected pending validation.
+The reader accepts uncompressed, unencrypted EVT version 104 and validates SEG
+timing against CNT metadata. SEG boundaries become zero-duration
+`BAD_ACQ_SKIP` annotations, and segment acquisition timing is written into the
+BIDS JSON sidecar. Same-stem `.trg` files are ignored; other EVT variants are
+rejected pending validation.
 
 Validation checks the RIFF/RF64 container and nested chunk bounds without reading
 the compressed signal, then opens it with `mne.io.read_raw_ant(preload=False)`.
@@ -196,8 +199,8 @@ Native annotations are retained, including zero-duration `impedance` markers;
 these markers are not automatically classified as bad intervals. Omitting EVT
 can lose events and impedances even though signal loading succeeds. This initial
 support follows the backend's event selection; merging conflicting CNT/EVT
-event sources and segmented recordings is not yet validated. Impedance values
-are not yet exported, so `channels.tsv` impedance values remain `n/a`.
+event sources is not yet validated. Impedance values are not yet exported, so
+`channels.tsv` impedance values remain `n/a`.
 
 Channel names containing `EOG`, `CLAV`, and `EMG` are typed as EOG, ECG, and EMG,
 respectively, following sEEGnal's existing naming conventions. MNE's default
