@@ -130,8 +130,8 @@ The accepted source formats are:
   `sourcedata`.
 - Neuroelectrics NEDF 1.3 or 1.4 `.nedf`. NEDF is a single-file input and has
   no BrainVision-style companion files.
-- ANT Neuro EEProbe `.cnt` (RIFF/RF64), optionally accompanied by a same-stem
-  `.evt`. This does not include Neuroscan CNT.
+- ANT Neuro EEProbe `.cnt` (RIFF/RF64), optionally accompanied by same-stem
+  `.evt`, `.seg` and `.trg` files. This does not include Neuroscan CNT.
 
 Then add one row per recording to `<data_root>/recordings.tsv`:
 
@@ -181,10 +181,16 @@ recording_b.vhdr	subject01	session01	rest	01
 ### ANT Neuro CNT behavior
 
 List only the `.cnt` in `recordings.tsv`. The CNT extension is case-insensitive;
-the optional EVT must have exactly the same stem and the lowercase `.evt`
-extension for portable discovery by antio. Keep the auxiliary beside the CNT.
-The first implementation accepts uncompressed, unencrypted EVT version 104.
-Same-stem SEG/TRG files and other EVT variants are rejected pending validation.
+Optional `.evt`, `.seg` and `.trg` files must have exactly the same stem and
+lowercase suffix for portable discovery. Keep each auxiliary beside the CNT.
+EVT support is limited to uncompressed, unencrypted version 104. SEG timing is
+validated against CNT metadata; segment boundaries are represented by
+zero-duration `BAD_ACQ_SKIP` annotations and acquisition timing is written to
+the BIDS JSON sidecar. TRG is read as an ASCII event list: its sampling interval
+must match the CNT, and event codes are preserved as annotation descriptions.
+When EVT and TRG are both present, EVT takes precedence if it contains events;
+TRG is used as a fallback when EVT is empty. The event lists are not merged.
+`.rej` files are not inputs.
 
 Validation checks the RIFF/RF64 container and nested chunk bounds without reading
 the compressed signal, then opens it with `mne.io.read_raw_ant(preload=False)`.
@@ -196,8 +202,8 @@ Native annotations are retained, including zero-duration `impedance` markers;
 these markers are not automatically classified as bad intervals. Omitting EVT
 can lose events and impedances even though signal loading succeeds. This initial
 support follows the backend's event selection; merging conflicting CNT/EVT
-event sources and segmented recordings is not yet validated. Impedance values
-are not yet exported, so `channels.tsv` impedance values remain `n/a`.
+event sources is not yet validated. Impedance values are not yet exported, so
+`channels.tsv` impedance values remain `n/a`.
 
 Channel names containing `EOG`, `CLAV`, and `EMG` are typed as EOG, ECG, and EMG,
 respectively, following sEEGnal's existing naming conventions. MNE's default
