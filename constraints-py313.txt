@@ -7,6 +7,8 @@
 # Keep public compatibility ranges in pyproject.toml. Update this file only
 # after validating a new resolved environment.
 
+antio==0.7.1
+click==8.5.1
 certifi==2025.10.5
 charset-normalizer==3.4.3
 colorama==0.4.6

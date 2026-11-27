@@ -153,7 +153,7 @@ class TestRecordingsManifest(unittest.TestCase):
 
         message = str(context.exception)
         self.assertIn('unsupported file extension', message)
-        self.assertIn('expected one of: .vhdr, .nedf', message)
+        self.assertIn('expected one of: .vhdr, .nedf, .cnt', message)
 
     def test_nedf_source_is_accepted(self):
         self.write_nedf('original')

@@ -58,6 +58,9 @@ stored as:
 
 - BrainVision files (`.vhdr` with the associated `.vmrk` and `.eeg` files).
 - Neuroelectrics NEDF 1.3 and 1.4 files (`.nedf`).
+- ANT Neuro EEProbe CNT (`.cnt`, RIFF/RF64), with an optional same-stem
+  `.evt` sidecar. Neuroscan CNT is not supported. See the
+  [ANT input limitations](quickstart/README.md#ant-neuro-cnt-behavior).
 
 sEEGnal can process recordings with events and use event information from BIDS
 for event-based epoching. NEDF triggers are normalized during import, including
@@ -273,7 +276,7 @@ are created from separate Raw copies because their bad-channel policies differ.
 - Other supported Python versions and operating systems have not yet been
   tested.
 - Supported public source formats: continuous BrainVision and Neuroelectrics
-  NEDF 1.3/1.4.
+  NEDF 1.3/1.4, and ANT Neuro EEProbe CNT.
 
 The dependency ranges supported by the package are declared in
 `pyproject.toml`. `constraints-py313.txt` records the exact package versions

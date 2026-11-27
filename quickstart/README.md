@@ -13,7 +13,7 @@ source files, and the selected pipeline stages before writing anything.
 
 The default workflow is executed by one launcher and comprises three stages:
 
-1. **Standardization** converts every declared BrainVision or NEDF recording
+1. **Standardization** converts every declared BrainVision, NEDF or ANT CNT recording
    to BIDS.
 2. **Bad-channel detection** applies the configured complementary detectors.
 3. **Artifact detection** generates artifact annotations and the cleaning ICA.
@@ -130,6 +130,8 @@ The accepted source formats are:
   `sourcedata`.
 - Neuroelectrics NEDF 1.3 or 1.4 `.nedf`. NEDF is a single-file input and has
   no BrainVision-style companion files.
+- ANT Neuro EEProbe `.cnt` (RIFF/RF64), optionally accompanied by a same-stem
+  `.evt`. This does not include Neuroscan CNT.
 
 Then add one row per recording to `<data_root>/recordings.tsv`:
 
@@ -137,6 +139,7 @@ Then add one row per recording to `<data_root>/recordings.tsv`:
 file	subject	session	task	run
 recording.vhdr	subject01	session01	rest	01
 recording.nedf	subject02	session01	rest	01
+recording.cnt	subject03	session01	rest	01
 ```
 
 The distributed `data/recordings.tsv` already contains the required header.
@@ -174,6 +177,52 @@ task and run values:
 recording_a.vhdr	subject01	session01	rest	01
 recording_b.vhdr	subject01	session01	rest	01
 ```
+
+### ANT Neuro CNT behavior
+
+List only the `.cnt` in `recordings.tsv`. The CNT extension is case-insensitive;
+the optional EVT must have exactly the same stem and the lowercase `.evt`
+extension for portable discovery by antio. Keep the auxiliary beside the CNT.
+The first implementation accepts uncompressed, unencrypted EVT version 104.
+Same-stem SEG/TRG files and other EVT variants are rejected pending validation.
+
+Validation checks the RIFF/RF64 container and nested chunk bounds without reading
+the compressed signal, then opens it with `mne.io.read_raw_ant(preload=False)`.
+This is a structural/metadata check, not a full compressed-sample integrity scan.
+Standardization subsequently loads the complete signal and exports BrainVision
+BIDS. The required `antio` backend is installed with sEEGnal.
+
+Native annotations are retained, including zero-duration `impedance` markers;
+these markers are not automatically classified as bad intervals. Omitting EVT
+can lose events and impedances even though signal loading succeeds. This initial
+support follows the backend's event selection; merging conflicting CNT/EVT
+event sources and segmented recordings is not yet validated. Impedance values
+are not yet exported, so `channels.tsv` impedance values remain `n/a`.
+
+Channel names containing `EOG`, `CLAV`, and `EMG` are typed as EOG, ECG, and EMG,
+respectively, following sEEGnal's existing naming conventions. MNE's default
+`BIP` followed by digits is miscellaneous. Other channels remain EEG. The usual
+channel inclusion/exclusion configuration is then applied. Check these naming
+conventions against the acquisition protocol for each dataset.
+
+The adapter records `Manufacturer: ANT Neuro` in the BIDS sidecar, avoiding
+misidentification from the BrainVision output format. Further device and
+impedance metadata preservation is planned separately. It does not create
+measured electrode coordinates. Existing processing-stage template fallback
+behavior still applies when a recording has no montage.
+
+The tested local RF64 recording contains 130 channels at 2000 Hz for 302.04 s;
+one fully decoded float64 array occupies about 599 MiB. Processing and conversion
+may require additional copies. This example is not a restriction on channel count
+or recording length, and the private recording is not distributed with sEEGnal.
+
+Developers can run `python -m unittest tests.test_ant_input -v`. The native
+reader/BIDS acceptance test is opt-in: set `SEEGNAL_ANT_TEST_FILE` to the absolute
+path of the characterized local 130-channel recording before running it. It
+uses temporary BIDS output, compares every selected EEG sample with a float32
+export tolerance, checks annotations and verifies source hashes. Other tests
+use synthetic container headers and mock the native decoder; they do not
+require private recordings.
 
 ### Neuroelectrics NEDF behavior
 
@@ -239,7 +288,7 @@ is not configured through filename templates or regular expressions.
 
 | Setting | Type and default | Meaning |
 | --- | --- | --- |
-| `pipeline.standardize` | boolean, `true` | Convert the original BrainVision or NEDF recording to BIDS. |
+| `pipeline.standardize` | boolean, `true` | Convert the original BrainVision, NEDF or ANT CNT recording to BIDS. |
 | `pipeline.badchannel_detection` | boolean, `true` | Run automatic bad-channel detection. |
 | `pipeline.artifact_detection` | boolean, `true` | Run automatic artifact detection and estimate the cleaning ICA. |
 | `pipeline.source_reconstruction` | boolean, `false` | Run the experimental forward model and inverse solution. |
@@ -431,7 +480,7 @@ Depending on the enabled stages, the resulting structure is:
 ```text
 quickstart/data/
 ├── recordings.tsv                  Input manifest
-├── sourcedata/eeg/                 BrainVision or NEDF originals
+├── sourcedata/eeg/                 BrainVision, NEDF or ANT CNT originals
 ├── sub-<id>/                       Standardized BrainVision BIDS recording
 └── derivatives/sEEGnal/
     ├── check/                      Quality-control figures

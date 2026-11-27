@@ -12,10 +12,11 @@ import re
 import xml.etree.ElementTree as ElementTree
 
 from sEEGnal.tools.bids_tools import build_BIDS_object
+from sEEGnal.io import ant
 
 
 RECORDING_COLUMNS = ('file', 'subject', 'session', 'task', 'run')
-SUPPORTED_SOURCE_EXTENSIONS = ('.vhdr', '.nedf')
+SUPPORTED_SOURCE_EXTENSIONS = ('.vhdr', '.nedf', '.cnt')
 NEDF_HEADER_SIZE = 10_240
 SUPPORTED_NEDF_VERSIONS = frozenset(('1.3', '1.4'))
 
@@ -301,6 +302,7 @@ def _validate_source_file(source_path, source_root):
     validators = {
         '.vhdr': _validate_brainvision_file,
         '.nedf': _validate_nedf_file,
+        '.cnt': ant.validate_ant_file,
     }
     return validators[extension](source_path, source_root)
 

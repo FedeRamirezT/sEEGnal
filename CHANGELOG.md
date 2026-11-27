@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added initial ANT Neuro EEProbe CNT input support using MNE and antio,
+  including RIFF/RF64 structural checks, lazy manifest validation, auxiliary
+  channel typing, native annotations, and BrainVision/BIDS conversion.
+- Added ANT reader/validation tests and an opt-in local recording round-trip
+  test (`SEEGNAL_ANT_TEST_FILE`). Impedance-value export and SEG/TRG inputs
+  remain outside this initial implementation.
+
 ## [4.1.0] - 2026-11-04
 
 ### Added

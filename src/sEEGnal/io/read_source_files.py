@@ -18,6 +18,7 @@ from pathlib import Path
 import mne
 
 from sEEGnal.io.nedf import read_raw_nedf
+from sEEGnal.io import ant
 
 
 def read_source_files(source_filepath, preload=True):
@@ -59,10 +60,13 @@ def read_source_files(source_filepath, preload=True):
             preload=preload
         )
 
+    elif extension == '.cnt':
+        mnedata = ant.read_raw_ant(source_filepath, preload=preload)
+
     else:
         raise ValueError(
             f'Unsupported EEG source format {extension!r}; expected '
-            '.vhdr or .nedf.'
+            '.vhdr, .nedf or ANT Neuro .cnt.'
         )
 
     return mnedata
