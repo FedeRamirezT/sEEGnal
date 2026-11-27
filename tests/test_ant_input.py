@@ -72,6 +72,56 @@ class TestAntInput(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ant.read_raw_ant(self.path)
             reader.assert_not_called()
+<<<<<<< HEAD
+=======
+
+    def test_trg_annotations_are_read_and_preserve_codes(self):
+        self.path.with_suffix('.trg').write_text(
+            '0.01 264\n0.000 900 01\n0.990 900 A_2\n'
+        )
+        raw = mock_raw()
+        with patch('sEEGnal.io.ant.mne.io.read_raw_ant', return_value=raw):
+            returned = ant.read_raw_ant(self.path)
+        self.assertIs(returned, raw)
+        self.assertEqual(list(raw.annotations.description), ['01', 'A_2'])
+        self.assertEqual(list(raw.annotations.onset), [0.0, 0.99])
+
+    def test_trg_is_not_merged_with_native_annotations_when_evt_exists(self):
+        signature = b'\xff\xff\xff\xff\x17class dcEventsLibrary_c'
+        self.path.with_suffix('.evt').write_bytes(
+            bytes(12) + struct.pack('<iii', 104, 0, 0) + signature + b'\x00'
+            + struct.pack('<i', 1) + bytes(4)
+        )
+        self.path.with_suffix('.trg').write_text('0.01 264\n0.5 900 TRIGGER\n')
+        raw = mock_raw()
+        with patch('sEEGnal.io.ant.mne.io.read_raw_ant', return_value=raw):
+            ant.read_raw_ant(self.path)
+        self.assertEqual(list(raw.annotations.description), ['impedance'])
+
+    def test_trg_is_used_when_evt_contains_no_events(self):
+        signature = b'\xff\xff\xff\xff\x17class dcEventsLibrary_c'
+        self.path.with_suffix('.evt').write_bytes(
+            bytes(12) + struct.pack('<iii', 104, 0, 0) + signature + b'\x00' + bytes(4)
+        )
+        self.path.with_suffix('.trg').write_text('0.01 264\n0.5 900 TRIGGER\n')
+        raw = mock_raw()
+        with patch('sEEGnal.io.ant.mne.io.read_raw_ant', return_value=raw):
+            ant.read_raw_ant(self.path)
+        self.assertEqual(list(raw.annotations.description), ['TRIGGER'])
+
+    def test_invalid_trg_rows_and_header_are_rejected(self):
+        invalid = [
+            '', 'interval 264\n', '0.01 0\n', '0.02 264\n0.5 1 X\n',
+            '0.01 264\nNaN 1 X\n', '0.01 264\n1.0 1 X\n',
+            '0.01 264\n0.5 -1 X\n', '0.01 264\n0.5 1 TOO_LONG_9\n',
+            '0.01 264\n0.5 1\n',
+        ]
+        for content in invalid:
+            with self.subTest(content=content):
+                self.path.with_suffix('.trg').write_text(content)
+                with self.assertRaises(ValueError):
+                    ant._read_triggers(self.path, 100, 100)
+>>>>>>> features/io-import-ANT-CNT
 
     def test_uppercase_dispatch_types_and_annotations(self):
         raw = mock_raw()
@@ -142,6 +192,8 @@ class TestAntRealRecording(unittest.TestCase):
         sources = [source]
         if source.with_suffix('.evt').exists():
             sources.append(source.with_suffix('.evt'))
+        if source.with_suffix('.seg').exists():
+            sources.append(source.with_suffix('.seg'))
         before = [digest(path) for path in sources]
         raw = read_source_files(source, preload=False)
         self.assertEqual(Counter(raw.get_channel_types()), {'eeg': 126, 'eog': 1, 'ecg': 1, 'emg': 2})
@@ -171,5 +223,11 @@ class TestAntRealRecording(unittest.TestCase):
             numpy.testing.assert_array_equal(loaded.annotations.duration, raw.annotations.duration)
             metadata = json.loads(recording['bids_path'].copy().update(extension='.json').fpath.read_text())
             self.assertEqual(metadata['Manufacturer'], 'ANT Neuro')
+            if source.with_suffix('.seg').exists():
+                segments = metadata['ANTNeuroSegments']['Segments']
+                self.assertEqual(sum(s['sample_count'] for s in segments), raw.n_times)
+                expected = [s['onset'] for s in segments[1:]]
+                actual = loaded.annotations.onset[loaded.annotations.description == 'BAD_ACQ_SKIP']
+                numpy.testing.assert_allclose(actual, expected, atol=1/raw.info['sfreq'])
             self.assertEqual(loaded.info['subject_info']['his_id'], 'sub-01')
         self.assertEqual(before, [digest(path) for path in sources])

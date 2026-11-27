@@ -4,8 +4,8 @@
     },
     "pipeline": {
         "standardize": true,
-        "badchannel_detection": true,
-        "artifact_detection": true,
+        "badchannel_detection": false,
+        "artifact_detection": false,
         "source_reconstruction": false,
         "feature_extraction": false
     },
